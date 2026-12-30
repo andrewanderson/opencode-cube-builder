@@ -5,6 +5,12 @@
 - **Size:** 432
 - **Format:** draft (8 players, 18-card packs)
 
+## Feedback
+
+- **Channel:** Discord — Ottawa MTG Cube server (server ID 1411366473749758115), #high-tide channel. Example link: https://discord.com/channels/1411366473749758115/1535654040652877845
+- **Access:** read via browse MCP (user's Chrome, logged in). The "Chrome on this computer" browser has the Discord session; the Catharsis profile does not.
+- **Ingest policy:** on request, pull the channel, distill playtest feedback into `backburner.md` (open items) and `decisions.md` (acted-on items). Never store raw transcripts in the bank.
+
 ## Identity
 
 A blue-prison desert cube where Islands are the only basic lands in packs. Blue mages swim in mana while other colors navigate dry land, scraping together blue-touched duals or colorless sources. Splashing blue is free; escaping it requires discipline and sacrifice.
@@ -22,7 +28,7 @@ Mid-power in general, with some peaks. The most powerful cards live at non-blue 
 
 **Blue is not one color among five — it is the default.** In a typical 8-player draft, 7–8 decks should touch blue. Non-blue decks are not explicitly supported; they may emerge as edge cases for expert drafters who navigate the scarce colorless fixing, but they are the exception, not the rule.
 
-**Every archetype is Ux or mono-U.** The color pairs (WU, UB, UR, UG) define the *strategy*, not the mana base. Blue provides the mana (Islands are free), interaction (counterspells, bounce, card draw), and glue. The second color provides the *payoffs* — the most powerful threats and win conditions live at WU, UB, UR, UG, pulling drafters into those pairs.
+**Every archetype is Ux or mono-U.** The color pairs (WU, UB, UR, UG) define the *strategy*, not the mana base. Blue provides the mana (Islands are free), interaction (counterspells, bounce, card draw), and glue. The second color provides the *payoffs* — the most powerful threats, synergies, and win conditions live at WU, UB, UR, UG, pulling drafters into those pairs.
 
 **Islands are abundant; spells are contested.** Blue drafters don't fight over mana; they fight over *spells*. The draft tension is in the payoffs (bombs, synergy pieces, interaction), not the fixing. Islands wheel forever; the question is what you *do* with all that blue mana.
 

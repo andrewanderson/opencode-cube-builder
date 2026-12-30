@@ -5,6 +5,12 @@
 - **Size:** 540
 - **Format:** draft
 
+## Feedback
+
+- **Channel:** Discord — Ottawa MTG Cube server (server ID 1411366473749758115), The Archive channel. Example link: https://discord.com/channels/1411366473749758115/1425234382419005541
+- **Access:** read via browse MCP (user's Chrome, logged in). The "Chrome on this computer" browser has the Discord session; the Catharsis profile does not.
+- **Ingest policy:** on request, pull the channel, distill playtest feedback into `backburner.md` (open items) and `decisions.md` (acted-on items). Never store raw transcripts in the bank.
+
 ## Identity
 
 A nostalgia cube spanning Magic's 30+ year history, featuring at least 3 cards from every Standard-legal set ever printed (excluding Universes Beyond). Designed to evoke a trip down memory lane, mixing iconic bangers with obscure cards from sets that rarely see play. Features 15+ packages instead of rigid archetypes, allowing creative deck-building and skillful self-expression.

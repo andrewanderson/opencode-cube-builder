@@ -18,7 +18,7 @@ memory/
   glossary.md               # cross-cube registry of specialized cube-design terms
   ideas.md                  # cross-cube parking lot for unrefined cube ideas (newest first)
   <cube-dir>/
-    identity.md             # identity, philosophy, size/format, constraints, CubeCobra link
+    identity.md             # identity, philosophy, size/format, constraints, feedback channel, CubeCobra link
     packages.md             # package matrix (play patterns, support, pairing)
     decisions.md            # chronological cut/add/design decisions with rationale
     stats.md                # dated record/stats analysis digests
@@ -59,6 +59,12 @@ exactly so the bank stays consistent across sessions.
 - **CubeCobra link:** <https://cubecobra.com/cube/list/<shortId> or "—">
 - **Size:** <360/540/720/...>
 - **Format:** <draft/sealed/...>
+
+## Feedback
+
+- **Channel:** <where play feedback lives: Discord server/channel link, Slack channel, or "none">
+- **Access:** <how the agent reads it (browse MCP with a logged-in browser, a configured MCP, user pastes it), or "on request only">
+- **Ingest policy:** <on request or standing; feedback is distilled into `backburner.md`/`decisions.md`, raw transcripts are never stored>
 
 ## Identity
 
@@ -232,9 +238,8 @@ an explicit user request to record something.
 
 ## Bootstrap questionnaire
 
-Six questions, asked one at a time. Do NOT collect initial packages at
+Seven questions, asked one at a time. Do NOT collect initial packages at
 bootstrap — packages are discovered organically during design work.
-
 1. **Name & link** — cube name and CubeCobra short ID, or "not on CubeCobra
    yet" (bank entry created; link added later).
 2. **Size & format** — 360/540/720, draft or sealed, anything special about
@@ -247,6 +252,11 @@ bootstrap — packages are discovered organically during design work.
    searches: set/era restrictions, budget ceiling, color-pair rules, no
    infinite combos.
 6. **Out of scope / hard no's** — patterns or cards never wanted.
+7. **Feedback channel** — where play feedback lives (Discord server/channel
+   link, Slack, in-person only) and how the agent can read it. Record in
+   identity.md's `## Feedback` section. If the platform isn't already
+   accessible, note the access path (e.g. "user pastes on request") rather
+   than researching or installing new tooling unprompted.
 
 ## Edge cases & policy
 
