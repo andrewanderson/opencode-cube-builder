@@ -31,36 +31,56 @@ npm run dev
 The server uses optional environment variables:
 
 - `CUBECOBRA_BASE_URL` — override the base URL (defaults to `https://cubecobra.com`).
-- `CUBECOBRA_COOKIE` — your CubeCobra session cookie (needed for private/owner-only endpoints).
-- `CUBECOBRA_CSRF` — CSRF token to accompany the cookie for POSTs.
-- `DEFAULT_CUBE_SHORT_ID` — fallback short ID for cube tools (list/csv/json/plaintext).
-- `DEFAULT_CUBE_ID` — fallback cube UUID for records tools.
-- `DEFAULT_RECORD_ID` — fallback record ID for record page/data tools.
-
-### Persisting secrets locally
-
-To avoid retyping these on every run, create a local env file (not committed) and load it when you start the server. For example, create `.env.local` in the project root:
-
-```
-CUBECOBRA_BASE_URL=https://cubecobra.com
-CUBECOBRA_COOKIE=connect.sid=...; othercookies=...
-CUBECOBRA_CSRF=your-csrf-token
-DEFAULT_CUBE_SHORT_ID=obc
-DEFAULT_CUBE_ID=6178df6d-867d-4b54-b7ed-ff940daf26aa
-DEFAULT_RECORD_ID=318ecd53-6cc7-4489-9408-35c3decee4ae
-```
-
-Then start with:
-
-```bash
-env $(cat .env.local | xargs) npm run dev
-# or
-env $(cat .env.local | xargs) npm start
-```
-
-Make sure `.env.local` is in your `.gitignore` to keep secrets out of version control.
+- `DEFAULT_CUBE_SHORT_ID` — fallback short ID for cube tools (list/csv/json/plaintext/RSS).
+- `DEFAULT_CUBE_ID` — fallback cube ID for records/draftbot/playtest tools.
+- `DEFAULT_RECORD_ID` — fallback record ID for record data/decks tools.
 
 ### Notes on CubeCobra auth
 
-- Auth is only required for endpoints like `list_cube_records`; public tools (list, csv, json, plaintext) work without auth.
-- The CSRF token can be copied from the `x-csrf-token` header of a successful POST in the browser’s Network tab when logged in.
+- **No authentication.** The server sends no cookie and no provenance headers.
+  CubeCobra's CSRF guard (`packages/server/src/serverutils/csrf.ts` upstream)
+  permits unauthenticated non-browser clients for reads; the failure mode it
+  guards against is a forged request riding a login session, which this server
+  cannot do. `CUBECOBRA_COOKIE` and `CUBECOBRA_CSRF` are obsolete: requests that
+  carried the session cookie without browser `Origin`/`Referer` headers were
+  exactly what got 403-blocked.
+- All cube reads (list, csv, json, plaintext, history, changelog, records export,
+  deck downloads, playtest data, draftbot endpoints) work without auth on
+  public cubes. Private cubes are out of scope.
+- `POST /cube/analysis/playtestdata/:id` (the `get_cube_playtest_drafts` tool)
+  is not in the documented API; it is the JSON feed behind the site's playtest
+  analytics page and is used cookieless, which the CSRF design explicitly
+  allows. Everything else maps to the documented API
+  (https://cubecobra.com/help/apidocs).
+
+## Tools
+
+| Tool | Endpoint |
+| ---- | -------- |
+| `get_cube_list` | `GET /cube/api/cubelist/:id` (+`?date`, `?changelog`) |
+| `get_cube_csv_export` | `GET /cube/download/csv/:id` (filter/boards/sort params) |
+| `get_cube_json` | `GET /cube/api/cubeJSON/:id` (+`?date`, `?changelog`, `?metadataOnly`) |
+| `get_cube_board` | `GET /cube/api/cubeJSON/:id` (stripped per-board rows) |
+| `get_cube_metadata` | `GET /cube/api/cubeJSON/:id` (metadata only) |
+| `get_cube_plaintext` | `GET /cube/download/plaintext/:id` (filter/boards/sort params) |
+| `analyze_cube_structure` | local math over `cubeJSON` |
+| `get_cube_history` | `GET /cube/api/history/:id` (+`?limit`, `?cursor`, `?includeChanges`) |
+| `get_changelog_entry` | `GET /cube/api/changelog/:id/:changelogId` |
+| `get_cube_rss` | `GET /cube/rss/:id` |
+| `get_deck_list` | `GET /cube/deck/download/{txt,arena,mtgo,xmage,forge,cockatrice,topdecked}/:deckId/:seat` |
+| `get_record_data` | `GET /cube/records/export/:id?record=<recordId>` |
+| `get_record_decks` | `GET /cube/records/export/:id?record=<recordId>` |
+| `compute_card_stats_for_cube` | `GET /cube/records/export/:id` + local aggregation |
+| `get_cube_playtest_drafts` | `POST /cube/analysis/playtestdata/:id` (undocumented, see auth notes) |
+| `get_p1p1_pack` | `GET /cube/p1p1/:packId` (HTML pages are refused, not scraped) |
+| `draftbot_predict` | `POST /api/draftbots/predict/` |
+| `draftbot_batchpredict` | `POST /api/draftbots/batchpredict/` (max 20 inputs) |
+| `cube_suggested_adds` | `POST /cube/api/adds` |
+| `cube_suggested_cuts` | `POST /cube/api/cuts` |
+| `deckbuild_pool` | `POST /cube/api/deckbuild` |
+| `calculate_basics` | `POST /cube/api/calculatebasics` |
+| `get_combos` | `POST /cube/api/getcombos/` |
+| `search_cubes` | `POST /search/getmoresearchitems` |
+
+Deleted in this redesign: `list_cube_records` (redundant with the export), and
+`get_record_page` (HTML preloaded-state scraping, no longer used).

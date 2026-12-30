@@ -1,0 +1,679 @@
+{
+  "format": "cubecobra-records",
+  "version": 1,
+  "exportedAt": "2026-12-30T01:38:41.720Z",
+  "source": {
+    "cubeId": "5d617ac6c2a85f3b75fe95a4",
+    "cubeName": "The Pauper Cube"
+  },
+  "records": [
+    {
+      "id": "b07325ec-a622-4dbb-a4c6-c58f7b1c1a5a",
+      "name": "Pauper Cube Discord Server Draft for December 2022 (Pod 2)",
+      "date": 1669939200000,
+      "description": "",
+      "players": [
+        {
+          "name": "JaySherman",
+          "userId": "5d76b86fc2f5ed07e4230c52"
+        },
+        {
+          "name": "Bretac"
+        },
+        {
+          "name": "Pauper&Salt"
+        },
+        {
+          "name": "Apostrophe"
+        },
+        {
+          "name": "GrumblePants"
+        }
+      ],
+      "rounds": [
+        {
+          "matches": [
+            {
+              "p1": "Apostrophe",
+              "results": [
+                0,
+                2,
+                0
+              ],
+              "p2": "Pauper&Salt"
+            },
+            {
+              "p1": "JaySherman",
+              "results": [
+                2,
+                1,
+                0
+              ],
+              "p2": "GrumblePants"
+            },
+            {
+              "p1": "Bretac",
+              "results": [
+                2,
+                0,
+                0
+              ],
+              "p2": "Unknown Opponent"
+            }
+          ]
+        },
+        {
+          "matches": [
+            {
+              "p1": "Pauper&Salt",
+              "results": [
+                0,
+                2,
+                0
+              ],
+              "p2": "Bretac"
+            },
+            {
+              "p1": "JaySherman",
+              "results": [
+                2,
+                0,
+                0
+              ],
+              "p2": "Apostrophe"
+            },
+            {
+              "p1": "GrumblePants",
+              "results": [
+                2,
+                0,
+                0
+              ],
+              "p2": "Unknown Opponent"
+            }
+          ]
+        },
+        {
+          "matches": [
+            {
+              "p1": "GrumblePants",
+              "results": [
+                1,
+                2,
+                0
+              ],
+              "p2": "Pauper&Salt"
+            },
+            {
+              "p1": "Bretac",
+              "results": [
+                0,
+                2,
+                0
+              ],
+              "p2": "JaySherman"
+            },
+            {
+              "p1": "Apostrophe",
+              "results": [
+                2,
+                0,
+                0
+              ],
+              "p2": "Unknown Opponent"
+            }
+          ]
+        }
+      ],
+      "trophy": [
+        "JaySherman"
+      ],
+      "decks": {
+        "JaySherman": {
+          "mainboard": [
+            {
+              "name": "Nested Shambler",
+              "oracleId": "bfa882ee-de18-4ef8-8957-3e04ed6e3c1e"
+            },
+            {
+              "name": "Kor Skyfisher",
+              "oracleId": "054a0193-861e-4644-ab0a-8aa33407abc8"
+            },
+            {
+              "name": "Sultai Emissary",
+              "oracleId": "0274f286-46a1-4028-878a-88c2146a895c"
+            },
+            {
+              "name": "Syndic of Tithes",
+              "oracleId": "8f5c52d2-0583-4c94-a043-15b2118877fa"
+            },
+            {
+              "name": "Filigree Familiar",
+              "oracleId": "b544f690-e4bf-4a5b-984d-9256518fd574"
+            },
+            {
+              "name": "Heliod's Pilgrim",
+              "oracleId": "0fe01c7d-f435-44c1-82f1-0ec2c47d4704"
+            },
+            {
+              "name": "Inspiring Overseer",
+              "oracleId": "d646e42b-5635-4798-b633-29c093b66a55"
+            },
+            {
+              "name": "Kingpin's Pet",
+              "oracleId": "1c4561d1-377c-4a6a-b7a2-8ce81efa39c6"
+            }
+          ],
+          "sideboard": []
+        }
+      }
+    },
+    {
+      "id": "c9739efb-26a7-4089-93c9-a46a63f620f9",
+      "name": "Pauper Cube Discord Server Draft for December 2022 (Pod 1)",
+      "date": 1672099200000,
+      "description": "",
+      "players": [
+        {
+          "name": "solset",
+          "userId": "5ef570e2e570431043274b21"
+        },
+        {
+          "name": "Melody"
+        },
+        {
+          "name": "Robbae"
+        },
+        {
+          "name": "internet",
+          "userId": "5e30eb51e47df86201230f10"
+        },
+        {
+          "name": "HenryClay1844"
+        },
+        {
+          "name": "TheMonkeyMechanic"
+        }
+      ],
+      "rounds": [
+        {
+          "matches": [
+            {
+              "p1": "Robbae",
+              "results": [
+                2,
+                1,
+                0
+              ],
+              "p2": "internet"
+            },
+            {
+              "p1": "HenryClay1844",
+              "results": [
+                2,
+                1,
+                0
+              ],
+              "p2": "solset"
+            },
+            {
+              "p1": "Melody",
+              "results": [
+                1,
+                2,
+                0
+              ],
+              "p2": "TheMonkeyMechanic"
+            }
+          ]
+        },
+        {
+          "matches": [
+            {
+              "p1": "TheMonkeyMechanic",
+              "results": [
+                1,
+                2,
+                0
+              ],
+              "p2": "solset"
+            },
+            {
+              "p1": "HenryClay1844",
+              "results": [
+                2,
+                1,
+                0
+              ],
+              "p2": "Robbae"
+            },
+            {
+              "p1": "Melody",
+              "results": [
+                0,
+                2,
+                0
+              ],
+              "p2": "internet"
+            }
+          ]
+        },
+        {
+          "matches": [
+            {
+              "p1": "HenryClay1844",
+              "results": [
+                2,
+                0,
+                0
+              ],
+              "p2": "Melody"
+            },
+            {
+              "p1": "solset",
+              "results": [
+                2,
+                1,
+                0
+              ],
+              "p2": "Robbae"
+            },
+            {
+              "p1": "internet",
+              "results": [
+                2,
+                1,
+                0
+              ],
+              "p2": "TheMonkeyMechanic"
+            }
+          ]
+        }
+      ],
+      "trophy": [
+        "HenryClay1844"
+      ],
+      "decks": {
+        "solset": {
+          "mainboard": [
+            {
+              "name": "Carrier Thrall",
+              "oracleId": "b3e0b8a6-5de4-4988-b042-2641b1ed3e32"
+            },
+            {
+              "name": "Dimir Guildmage",
+              "oracleId": "1b6c67e5-5913-4db9-85d9-8dae57da02ee"
+            },
+            {
+              "name": "Dusk Legion Zealot",
+              "oracleId": "ea2dce18-195e-4681-a687-f9819edaf9fc"
+            },
+            {
+              "name": "Bone Picker",
+              "oracleId": "2edf106d-f504-430e-ad9c-50fc95b0ad9c"
+            },
+            {
+              "name": "Desecrator Hag",
+              "oracleId": "264e60a3-3191-497d-ab06-1411e668b4aa"
+            },
+            {
+              "name": "Gravedigger",
+              "oracleId": "1a2030cc-d7ee-4059-b2d7-fb95ea8e267b"
+            },
+            {
+              "name": "Guardian of the Guildpact",
+              "oracleId": "20822aa7-5f84-442d-add3-b56167e6eb38"
+            },
+            {
+              "name": "Icewind Stalwart",
+              "oracleId": "9ad12c75-e97d-404a-bfa9-26ff1d0bb506"
+            }
+          ],
+          "sideboard": []
+        },
+        "Melody": {
+          "mainboard": [
+            {
+              "name": "Elvish Mystic",
+              "oracleId": "3f3b2c10-21f8-4e13-be83-4ef3fa36e123"
+            },
+            {
+              "name": "Thraben Inspector",
+              "oracleId": "caa02547-66e3-4e27-a2d3-5e94f3e7a069"
+            },
+            {
+              "name": "Sakura-Tribe Elder",
+              "oracleId": "e3afc704-220f-498f-9eaa-0821b17dc24c"
+            },
+            {
+              "name": "Lyev Skyknight",
+              "oracleId": "191ec087-7817-4c56-b2d5-66de5c663536"
+            },
+            {
+              "name": "Winter Eladrin",
+              "oracleId": "48ae84e7-125d-4018-afc1-cd78448d1a13"
+            },
+            {
+              "name": "Blessed Hippogriff",
+              "oracleId": "3372b994-47de-4e89-9bfc-76e1cb3f1cfa"
+            },
+            {
+              "name": "Pierce Strider",
+              "oracleId": "e2bbf963-794d-4600-bb92-cb9d1d00205a"
+            },
+            {
+              "name": "Mulldrifter",
+              "oracleId": "24d0f5e7-0d9e-4b76-900e-a7274e80312d"
+            }
+          ],
+          "sideboard": []
+        },
+        "internet": {
+          "mainboard": [
+            {
+              "name": "Fanatical Firebrand",
+              "oracleId": "d36e11f1-6ab3-4273-8114-a8fbbe21c1c3"
+            },
+            {
+              "name": "Frenzied Goblin",
+              "oracleId": "6ac470a1-c2be-4971-a5ca-10bb189ebe4d"
+            },
+            {
+              "name": "Gingerbrute",
+              "oracleId": "10b8d4c7-7553-4d76-b643-d98b80701e13"
+            },
+            {
+              "name": "Jackal Pup",
+              "oracleId": "993e41e6-0643-4a1f-8ada-b7a4aae486d9"
+            },
+            {
+              "name": "Underworld Rage-Hound",
+              "oracleId": "a1418e8d-dea5-43e1-b041-3f6a88f9a6d7"
+            },
+            {
+              "name": "Raffine's Informant",
+              "oracleId": "838c4831-7d5c-4025-92b3-46eee59d6b34"
+            },
+            {
+              "name": "Mogg War Marshal",
+              "oracleId": "7b8f4879-578e-40e4-863a-41d0c32c6bdd"
+            },
+            {
+              "name": "Mayhem Patrol",
+              "oracleId": "f77a9160-1d37-476d-8908-29ddcc982328"
+            }
+          ],
+          "sideboard": []
+        },
+        "HenryClay1844": {
+          "mainboard": [
+            {
+              "name": "Deftblade Elite",
+              "oracleId": "9a3e3a8f-7c19-4b52-a1b4-08eb09f6127a"
+            },
+            {
+              "name": "Brindle Shoat",
+              "oracleId": "d385c2e1-a62e-43ad-80ef-a6178deac82c"
+            },
+            {
+              "name": "Burning-Tree Emissary",
+              "oracleId": "327d9679-0049-4401-8dab-e0fb362306bd"
+            },
+            {
+              "name": "Cathar Commando",
+              "oracleId": "774dce79-67e0-4820-8013-c7a7347993ce"
+            },
+            {
+              "name": "Qasali Pridemage",
+              "oracleId": "10821e37-8a83-4d8e-a12f-249a10933a22"
+            },
+            {
+              "name": "Deepwood Denizen",
+              "oracleId": "4a6887e3-7a65-4f24-be71-183b00a0ad56"
+            },
+            {
+              "name": "Heliod's Pilgrim",
+              "oracleId": "0fe01c7d-f435-44c1-82f1-0ec2c47d4704"
+            },
+            {
+              "name": "Jewel Thief",
+              "oracleId": "470f0bbf-a0c9-4216-96f0-d400dac17aef"
+            }
+          ],
+          "sideboard": []
+        },
+        "TheMonkeyMechanic": {
+          "mainboard": [
+            {
+              "name": "Faerie Seer",
+              "oracleId": "b2e65e8b-5f08-4cc2-ab1d-00f8903dbea2"
+            },
+            {
+              "name": "Boot Nipper",
+              "oracleId": "e6337404-2978-47a8-a5ae-4a70add2df69"
+            },
+            {
+              "name": "Lazotep Reaver",
+              "oracleId": "85643f9b-49ea-434b-9f27-c1431064345e"
+            },
+            {
+              "name": "Merfolk Looter",
+              "oracleId": "67362406-b1ca-49e2-800d-9050bfe8742a"
+            },
+            {
+              "name": "Cloudkin Seer",
+              "oracleId": "09bd4e1c-9861-481f-80dc-4de955c8d3af"
+            },
+            {
+              "name": "Man-o'-War",
+              "oracleId": "67a3541c-8408-40c8-b44f-90035b860f57"
+            },
+            {
+              "name": "Augury Raven",
+              "oracleId": "ee05fc58-1356-4b2f-b9ce-bda8cc716aee"
+            },
+            {
+              "name": "Mist Raven",
+              "oracleId": "12654457-3aae-4046-a976-8e41c3f78927"
+            }
+          ],
+          "sideboard": []
+        }
+      }
+    },
+    {
+      "id": "8ce028ee-1646-40ab-8da2-dc3f57aba965",
+      "name": "Pauper Cube Discord Server Draft for July 2023",
+      "date": 1688601600000,
+      "description": "",
+      "players": [
+        {
+          "name": "JaySherman",
+          "userId": "5d76b86fc2f5ed07e4230c52"
+        },
+        {
+          "name": "Bretac"
+        },
+        {
+          "name": "Nexon"
+        },
+        {
+          "name": "scout_em"
+        },
+        {
+          "name": "Zonks"
+        },
+        {
+          "name": "RegulationD"
+        },
+        {
+          "name": "TheMonkeyMechanic"
+        }
+      ],
+      "rounds": [
+        {
+          "matches": [
+            {
+              "p1": "Nexon",
+              "results": [
+                1,
+                2,
+                0
+              ],
+              "p2": "scout_em"
+            },
+            {
+              "p1": "Zonks",
+              "results": [
+                2,
+                0,
+                0
+              ],
+              "p2": "RegulationD"
+            },
+            {
+              "p1": "JaySherman",
+              "results": [
+                2,
+                0,
+                0
+              ],
+              "p2": "Bretac"
+            },
+            {
+              "p1": "TheMonkeyMechanic",
+              "results": [
+                2,
+                0,
+                0
+              ],
+              "p2": "Unknown Opponent"
+            }
+          ]
+        },
+        {
+          "matches": [
+            {
+              "p1": "JaySherman",
+              "results": [
+                2,
+                0,
+                0
+              ],
+              "p2": "Zonks"
+            },
+            {
+              "p1": "Nexon",
+              "results": [
+                0,
+                2,
+                0
+              ],
+              "p2": "Bretac"
+            },
+            {
+              "p1": "TheMonkeyMechanic",
+              "results": [
+                2,
+                1,
+                0
+              ],
+              "p2": "scout_em"
+            },
+            {
+              "p1": "RegulationD",
+              "results": [
+                2,
+                0,
+                0
+              ],
+              "p2": "Unknown Opponent"
+            }
+          ]
+        },
+        {
+          "matches": [
+            {
+              "p1": "JaySherman",
+              "results": [
+                2,
+                1,
+                0
+              ],
+              "p2": "TheMonkeyMechanic"
+            },
+            {
+              "p1": "Zonks",
+              "results": [
+                1,
+                2,
+                0
+              ],
+              "p2": "scout_em"
+            },
+            {
+              "p1": "Bretac",
+              "results": [
+                1,
+                2,
+                0
+              ],
+              "p2": "RegulationD"
+            },
+            {
+              "p1": "Nexon",
+              "results": [
+                2,
+                0,
+                0
+              ],
+              "p2": "Unknown Opponent"
+            }
+          ]
+        }
+      ],
+      "trophy": [
+        "JaySherman"
+      ],
+      "decks": {
+        "JaySherman": {
+          "mainboard": [
+            {
+              "name": "Aven Eternal",
+              "oracleId": "ba7aad10-6897-4e85-a976-1bf9282de5de"
+            },
+            {
+              "name": "Cloudkin Seer",
+              "oracleId": "09bd4e1c-9861-481f-80dc-4de955c8d3af"
+            },
+            {
+              "name": "Filigree Familiar",
+              "oracleId": "b544f690-e4bf-4a5b-984d-9256518fd574"
+            },
+            {
+              "name": "Archaeomancer",
+              "oracleId": "a91a3266-cadd-47a0-9b20-160307f14c07"
+            },
+            {
+              "name": "Thorn of the Black Rose",
+              "oracleId": "a7894a81-8c0a-4015-8bc1-2698cf5306d1"
+            },
+            {
+              "name": "Peregrine Drake",
+              "oracleId": "0bd67481-6bd9-48d6-92bd-8933b5ea1eae"
+            },
+            {
+              "name": "Dinrova Horror",
+              "oracleId": "b1eb7a92-3055-426e-9716-cc6d2a69f0af"
+            },
+            {
+              "name": "Errant Ephemeron",
+              "oracleId": "c77b89ec-4514-4e62-a508-2012f38a3e15"
+            }
+          ],
+          "sideboard": []
+        }
+      }
+    }
+  ]
+}

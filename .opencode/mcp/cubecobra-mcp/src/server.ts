@@ -6,6 +6,48 @@ import {
   analyzeStructureFromCube,
   parseCsvRows,
 } from "./analyze.js";
+import { buildDownloadQuery, type DownloadParams } from "./query.js";
+import {
+  aggregateCardStats,
+  normalizeExport,
+  recordDataEnvelope,
+  recordDecksEnvelope,
+  type ExportRecord,
+  type NormalizedRecord,
+} from "./records.js";
+import { looksLikeHtml, playtestRequestBody } from "./playtest.js";
+import {
+  calculateBasicsSchema,
+  cubeSuggestedAddsSchema,
+  cubeSuggestedCutsSchema,
+  deckbuildPoolSchema,
+  draftbotBatchPredictSchema,
+  draftbotPredictSchema,
+  getChangelogEntrySchema,
+  getCombosSchema,
+  getCubeHistorySchema,
+  getDeckListSchema,
+} from "./schemas.js";
+
+const parseDate = (value?: string): number | undefined => {
+  if (!value) return undefined;
+  const t = Date.parse(value);
+  return Number.isFinite(t) ? t : undefined;
+};
+
+const DOWNLOAD_PARAMS_SCHEMA = {
+  date: z.string().optional(),
+  changelog: z.string().optional(),
+  filter: z.string().optional(),
+  boards: z.array(z.string()).optional(),
+  allBoards: z.boolean().optional(),
+  showother: z.boolean().optional(),
+  nosort: z.boolean().optional(),
+  primary: z.string().optional(),
+  secondary: z.string().optional(),
+  tertiary: z.string().optional(),
+  quaternary: z.string().optional(),
+} as const;
 
 // Minimal fetch type helpers for Node without DOM lib
 type HeadersInit =
@@ -25,22 +67,9 @@ const server = new McpServer({
 
 const CUBECOBRA_BASE_URL =
   process.env.CUBECOBRA_BASE_URL?.replace(/\/$/, "") ?? "https://cubecobra.com";
-const CUBECOBRA_COOKIE = process.env.CUBECOBRA_COOKIE;
-const CUBECOBRA_CSRF = process.env.CUBECOBRA_CSRF;
 const DEFAULT_CUBE_SHORT_ID = process.env.DEFAULT_CUBE_SHORT_ID;
 const DEFAULT_CUBE_ID = process.env.DEFAULT_CUBE_ID;
 const DEFAULT_RECORD_ID = process.env.DEFAULT_RECORD_ID;
-
-const buildAuthHeaders = (): Record<string, string> => {
-  const headers: Record<string, string> = {};
-  if (CUBECOBRA_COOKIE) {
-    headers["Cookie"] = CUBECOBRA_COOKIE;
-  }
-  if (CUBECOBRA_CSRF) {
-    headers["x-csrf-token"] = CUBECOBRA_CSRF;
-  }
-  return headers;
-};
 
 const ensureBaseUrl = (path: string): string => {
   if (path.startsWith("http://") || path.startsWith("https://")) {
@@ -98,10 +127,10 @@ const resolveRecordId = (recordId?: string): string => {
 
 const fetchText = async (path: string, init?: RequestInit): Promise<string> => {
   const url = ensureBaseUrl(path);
-  const mergedHeaders: Record<string, string> = {
-    ...buildAuthHeaders(),
-    ...normalizeHeaders(init?.headers),
-  };
+  // No auth headers by design: CubeCobra's CSRF guard permits unauthenticated
+  // non-browser clients, and riding the user's session cookie without browser
+  // provenance headers is exactly what gets requests blocked (403).
+  const mergedHeaders: Record<string, string> = normalizeHeaders(init?.headers);
   const response = await fetch(url, { ...init, headers: mergedHeaders });
   if (!response.ok) {
     const body = await response.text().catch(() => "");
@@ -142,14 +171,20 @@ server.registerTool(
 server.registerTool(
   "get_cube_list",
   {
-    description: "Fetch a cube list from CubeCobra as an array of card names",
-    inputSchema: z.object({ shortId: z.string().optional() }),
+    description:
+      "Fetch a cube list from CubeCobra as an array of card names. Optional date/changelog fetch a historical snapshot.",
+    inputSchema: z.object({
+      shortId: z.string().optional(),
+      date: z.string().optional(),
+      changelog: z.string().optional(),
+    }),
   },
-  async ({ shortId }) => {
+  async ({ shortId, date, changelog }) => {
     const resolvedShortId = resolveShortId(shortId);
+    const query = buildDownloadQuery({ date, changelog });
     const url = `${CUBECOBRA_BASE_URL}/cube/api/cubelist/${encodeURIComponent(
       resolvedShortId
-    )}`;
+    )}${query}`;
 
     let responseText: string;
     try {
@@ -192,14 +227,18 @@ server.registerTool(
 server.registerTool(
   "get_cube_csv_export",
   {
-    description: "Fetch cube CSV export and return parsed rows",
-    inputSchema: z.object({ shortId: z.string().optional() }),
+    description:
+      "Fetch cube CSV export and return parsed rows. Supports documented shared download params: filter (CubeCobra filter syntax), boards, allBoards, showother, nosort, primary/secondary/tertiary/quaternary sort columns.",
+    inputSchema: z.object({
+      shortId: z.string().optional(),
+      ...DOWNLOAD_PARAMS_SCHEMA,
+    }),
   },
-  async ({ shortId }) => {
+  async ({ shortId, ...downloadParams }) => {
     try {
       const resolvedShortId = resolveShortId(shortId);
       const csvText = await fetchText(
-        `/cube/download/csv/${encodeURIComponent(resolvedShortId)}`
+        `/cube/download/csv/${encodeURIComponent(resolvedShortId)}${buildDownloadQuery(downloadParams as DownloadParams)}`
       );
       const rows = parseCsvRows(csvText);
       return {
@@ -225,14 +264,22 @@ server.registerTool(
 server.registerTool(
   "get_cube_json",
   {
-    description: "Fetch cube JSON (cards + metadata)",
-    inputSchema: z.object({ shortId: z.string().optional() }),
+    description:
+      "Fetch cube JSON (cards + metadata). Optional date/changelog for historical snapshots, metadataOnly to skip card bodies.",
+    inputSchema: z.object({
+      shortId: z.string().optional(),
+      date: z.string().optional(),
+      changelog: z.string().optional(),
+      metadataOnly: z.boolean().optional(),
+    }),
   },
-  async ({ shortId }) => {
+  async ({ shortId, date, changelog, metadataOnly }) => {
     try {
       const resolvedShortId = resolveShortId(shortId);
       const data = await fetchJson(
-        `/cube/api/cubeJSON/${encodeURIComponent(resolvedShortId)}`
+        `/cube/api/cubeJSON/${encodeURIComponent(resolvedShortId)}${buildDownloadQuery(
+          { date, changelog, metadataOnly }
+        )}`
       );
       return {
         content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
@@ -376,7 +423,7 @@ server.registerTool(
   async ({ shortId }) => {
     try {
       const resolvedShortId = resolveShortId(shortId);
-      // CubeCobra POST /cubemetadata can reject cross-origin without CSRF; fall back to cubeJSON
+      // CubeCobra POST /cubemetadata rejects cross-origin requests; fall back to cubeJSON
       const data = await fetchJson<Record<string, unknown>>(
         `/cube/api/cubeJSON/${encodeURIComponent(resolvedShortId)}`
       );
@@ -399,14 +446,18 @@ server.registerTool(
 server.registerTool(
   "get_cube_plaintext",
   {
-    description: "Fetch board-labeled plaintext export",
-    inputSchema: z.object({ shortId: z.string().optional() }),
+    description:
+      "Fetch board-labeled plaintext export. Supports documented shared download params: filter (CubeCobra filter syntax), boards, allBoards, showother, nosort, primary/secondary/tertiary/quaternary sort columns.",
+    inputSchema: z.object({
+      shortId: z.string().optional(),
+      ...DOWNLOAD_PARAMS_SCHEMA,
+    }),
   },
-  async ({ shortId }) => {
+  async ({ shortId, ...downloadParams }) => {
     try {
       const resolvedShortId = resolveShortId(shortId);
       const text = await fetchText(
-        `/cube/download/plaintext/${encodeURIComponent(resolvedShortId)}`
+        `/cube/download/plaintext/${encodeURIComponent(resolvedShortId)}${buildDownloadQuery(downloadParams as DownloadParams)}`
       );
       return { content: [{ type: "text", text }] };
     } catch (error) {
@@ -464,262 +515,10 @@ server.registerTool(
 );
 
 server.registerTool(
-  "list_cube_records",
-  {
-    description:
-      "List cube records (requires CubeCobra session cookie + CSRF for private/owner data)",
-    inputSchema: z.object({
-      cubeId: z.string().optional(),
-      lastKey: z.string().optional(),
-    }),
-  },
-  async ({ cubeId, lastKey }) => {
-    if (!CUBECOBRA_COOKIE) {
-      return {
-        isError: true,
-        content: [
-          {
-            type: "text",
-            text: "CUBECOBRA_COOKIE is not set; please provide your session cookie to list records.",
-          },
-        ],
-      };
-    }
-    try {
-      const resolvedCubeId = resolveCubeId(cubeId);
-      const data = await fetchJson<{ records: unknown; lastKey?: unknown }>(
-        `/cube/records/list/${encodeURIComponent(resolvedCubeId)}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ lastKey }),
-        }
-      );
-      return {
-        content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
-      };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown error";
-      return {
-        isError: true,
-        content: [{ type: "text", text: `Failed to list records: ${message}` }],
-      };
-    }
-  }
-);
-
-const extractPreloadedState = (html: string): unknown | null => {
-  const marker = "window.__PRELOADED_STATE__";
-  const start = html.indexOf(marker);
-  if (start === -1) return null;
-
-  const slice = html.slice(start);
-  const eqIndex = slice.indexOf("=");
-  if (eqIndex === -1) return null;
-
-  const afterEq = slice.slice(eqIndex + 1);
-  const endScript = afterEq.indexOf("</script>");
-  if (endScript === -1) return null;
-
-  let payload = afterEq.slice(0, endScript).trim();
-  if (payload.endsWith(";")) {
-    payload = payload.slice(0, -1).trim();
-  }
-
-  // Handle JSON.parse("...") wrapping if present
-  if (payload.startsWith("JSON.parse(")) {
-    const inner = payload.slice("JSON.parse(".length).replace(/\)\s*$/, "");
-    try {
-      const decoded = JSON.parse(inner);
-      return typeof decoded === "string" ? JSON.parse(decoded) : decoded;
-    } catch {
-      // fall through to normal parse
-    }
-  }
-
-  try {
-    return JSON.parse(payload);
-  } catch {
-    return null;
-  }
-};
-
-type ReactPropsParseResult =
-  | { parsed: unknown; payload: string; error?: undefined }
-  | { parsed?: undefined; payload: string; error: string };
-
-const extractReactProps = (html: string): ReactPropsParseResult | null => {
-  // Grab everything after window.reactProps = up to </script>
-  const match = html.match(/window\.reactProps\s*=\s*([\s\S]*?)<\/script>/);
-  if (!match?.[1]) return null;
-  let payload = match[1].trim();
-  if (payload.endsWith(";")) payload = payload.slice(0, -1).trim();
-  try {
-    const sanitized = payload.replace(/\bundefined\b/g, "null");
-    return { parsed: JSON.parse(sanitized), payload: sanitized };
-  } catch (err) {
-    return {
-      error: err instanceof Error ? err.message : "Unknown parse error",
-      payload,
-    };
-  }
-};
-
-const flattenCardNames = (
-  slots: unknown,
-  cards: Array<{ details?: { name?: string } }> = []
-): string[] => {
-  const names: string[] = [];
-  const walk = (node: unknown) => {
-    if (Array.isArray(node)) {
-      for (const n of node) walk(n);
-    } else if (typeof node === "number") {
-      const card = cards[node];
-      if (card?.details?.name) names.push(card.details.name);
-    }
-  };
-  walk(slots);
-  return names;
-};
-
-const flattenCardDetails = (
-  slots: unknown,
-  cards: Array<{ details?: Record<string, unknown> }> = []
-): Record<string, unknown>[] => {
-  const result: Record<string, unknown>[] = [];
-  const walk = (node: unknown) => {
-    if (Array.isArray(node)) {
-      for (const n of node) walk(n);
-    } else if (typeof node === "number") {
-      const card = cards[node];
-      if (card?.details) result.push(card.details);
-    }
-  };
-  walk(slots);
-  return result;
-};
-
-const buildRecordData = (payload: any): Record<string, unknown> => {
-  const record = payload?.record;
-  const draft = payload?.draft;
-  const cube = payload?.cube;
-  const cards = Array.isArray(draft?.cards) ? draft.cards : [];
-  const seats = Array.isArray(draft?.seats)
-    ? draft.seats.map((seat: any) => ({
-        name: seat?.title ?? seat?.name ?? null,
-        mainboard: flattenCardNames(seat?.mainboard, cards),
-        sideboard: flattenCardNames(seat?.sideboard, cards),
-        mainboardDetails: flattenCardDetails(seat?.mainboard, cards),
-        sideboardDetails: flattenCardDetails(seat?.sideboard, cards),
-      }))
-    : [];
-
-  return {
-    cube: cube
-      ? {
-          id: cube.id,
-          shortId: cube.shortId,
-          name: cube.name,
-          owner: cube.owner?.username,
-        }
-      : null,
-    record: record
-      ? {
-          id: record.id,
-          name: record.name,
-          description: record.description,
-          date: record.date,
-          players: record.players,
-          trophy: record.trophy,
-          matches: record.matches,
-        }
-      : null,
-    draft: draft
-      ? {
-          id: draft.id,
-          name: draft.name,
-          seats,
-          basics: draft.basics,
-        }
-      : null,
-  };
-};
-
-type CardAgg = {
-  name: string;
-  games: number;
-  wins: number;
-  timesInMain: number;
-};
-
-const aggregateCardStats = (records: any[]): CardAgg[] => {
-  const byName: Record<string, CardAgg> = {};
-
-  for (const rec of records) {
-    const draft = rec?.draft;
-    const record = rec?.record;
-    if (!draft || !record) continue;
-    const cards = Array.isArray(draft.cards) ? draft.cards : [];
-    const seats = Array.isArray(draft.seats) ? draft.seats : [];
-
-    // Compute games per match
-    const matchResults = Array.isArray(record.matches) ? record.matches : [];
-    let gamesBySeat: Record<string, { games: number; wins: number }> = {};
-    for (const round of matchResults) {
-      for (const m of round.matches ?? []) {
-        const p1 = m.p1;
-        const p2 = m.p2;
-        const res: number[] = Array.isArray(m.results) ? m.results : [];
-        const g1 = res[0] ?? 0;
-        const g2 = res[1] ?? 0;
-        const g3 = res[2] ?? 0;
-        const total = g1 + g2 + g3;
-        if (!gamesBySeat[p1]) gamesBySeat[p1] = { games: 0, wins: 0 };
-        if (!gamesBySeat[p2]) gamesBySeat[p2] = { games: 0, wins: 0 };
-        gamesBySeat[p1].games += total;
-        gamesBySeat[p2].games += total;
-        gamesBySeat[p1].wins += g1;
-        gamesBySeat[p2].wins += g2;
-      }
-    }
-
-    // Attribute games/wins to cards in each seat mainboard
-    seats.forEach((seat: any) => {
-      const seatName = seat?.title ?? seat?.name;
-      const gameStats = seatName ? gamesBySeat[seatName] : undefined;
-      const mainboardSlots = seat?.mainboard;
-      const names = flattenCardNames(mainboardSlots, cards);
-      for (const n of names) {
-        if (!byName[n]) {
-          byName[n] = { name: n, games: 0, wins: 0, timesInMain: 0 };
-        }
-        byName[n].timesInMain += 1;
-        if (gameStats) {
-          byName[n].games += gameStats.games;
-          byName[n].wins += gameStats.wins;
-        }
-      }
-    });
-  }
-
-  return Object.values(byName).sort(
-    (a, b) => b.games - a.games || a.name.localeCompare(b.name)
-  );
-};
-
-const parseDate = (value?: string): number | null => {
-  if (!value) return null;
-  const t = Date.parse(value);
-  return Number.isFinite(t) ? t : null;
-};
-
-server.registerTool(
   "compute_card_stats_for_cube",
   {
     description:
-      "Aggregate per-card games/wins and maindeck counts from cube records (requires auth for private cubes)",
+      "Aggregate per-card games/wins and maindeck counts from a cube's public records (GET /cube/records/export). Works for public cubes with logged playtest records; no auth needed.",
     inputSchema: z.object({
       cubeId: z.string().optional(),
       minGames: z.number().optional(),
@@ -727,54 +526,14 @@ server.registerTool(
     }),
   },
   async ({ cubeId, minGames, since }) => {
-    if (!CUBECOBRA_COOKIE) {
-      return {
-        isError: true,
-        content: [
-          {
-            type: "text",
-            text: "CUBECOBRA_COOKIE is not set; please provide your session cookie to compute stats.",
-          },
-        ],
-      };
-    }
-
     try {
       const resolvedCubeId = resolveCubeId(cubeId);
-      const sinceTs = parseDate(since);
-
-      let lastKey: any = undefined;
-      const records: any[] = [];
-      do {
-        const page = await fetchJson<{ records?: any[]; lastKey?: any }>(
-          `/cube/records/list/${encodeURIComponent(resolvedCubeId)}`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ lastKey }),
-          }
-        );
-        const items = page.records ?? [];
-        for (const rec of items) {
-          if (sinceTs && rec.date && rec.date < sinceTs) continue;
-          // Fetch full record payload
-          const html = await fetchText(
-            `/cube/record/${encodeURIComponent(rec.id)}`
-          );
-          const payload =
-            extractPreloadedState(html) ??
-            (extractReactProps(html) as any)?.parsed ??
-            null;
-          if (payload) {
-            records.push(buildRecordData(payload));
-          }
-        }
-        lastKey = page.lastKey;
-      } while (lastKey);
-
-      let stats = aggregateCardStats(records);
+      const sinceTs = since ? parseDate(since) : undefined;
+      const payload = await fetchJson<unknown>(
+        `/cube/records/export/${encodeURIComponent(resolvedCubeId)}`
+      );
+      const records = normalizeExport(payload as { records?: ExportRecord[] });
+      let stats = aggregateCardStats(records, sinceTs);
       if (minGames && minGames > 0) {
         stats = stats.filter((s) => s.games >= minGames);
       }
@@ -784,7 +543,7 @@ server.registerTool(
           {
             type: "text",
             text: JSON.stringify(
-              { cubeId: resolvedCubeId, cards: stats },
+              { cubeId: resolvedCubeId, recordCount: records.length, cards: stats },
               null,
               2
             ),
@@ -802,108 +561,72 @@ server.registerTool(
     }
   }
 );
-server.registerTool(
-  "get_record_page",
-  {
-    description:
-      "Fetch record page and return parsed preloaded state (may need cookie for private cubes)",
-    inputSchema: z.object({ recordId: z.string() }),
-  },
-  async ({ recordId }) => {
-    try {
-      const html = await fetchText(
-        `/cube/record/${encodeURIComponent(resolveRecordId(recordId))}`
-      );
-      const preloadedMarker = "window.__PRELOADED_STATE__";
-      const idxPre = html.indexOf(preloadedMarker);
-      const snippetPre =
-        idxPre !== -1
-          ? html.slice(idxPre, Math.min(html.length, idxPre + 4000))
-          : null;
 
-      const reactPropsMarker = "window.reactProps";
-      const idxReact = html.indexOf(reactPropsMarker);
-      const snippetReact =
-        idxReact !== -1
-          ? html.slice(idxReact, Math.min(html.length, idxReact + 4000))
-          : null;
+const fetchExportRecords = async (
+  cubeIdInput: string | undefined,
+  recordId?: string
+): Promise<{ cubeId: string; records: NormalizedRecord[] }> => {
+  const resolvedCubeId = resolveCubeId(cubeIdInput);
+  const recordQuery = recordId
+    ? `?record=${encodeURIComponent(resolveRecordId(recordId))}`
+    : "";
+  const payload = await fetchJson<unknown>(
+    `/cube/records/export/${encodeURIComponent(resolvedCubeId)}${recordQuery}`
+  );
+  return {
+    cubeId: resolvedCubeId,
+    records: normalizeExport(payload as { records?: ExportRecord[] }),
+  };
+};
 
-      const preloadedState = extractPreloadedState(html);
-      const reactPropsResult = extractReactProps(html);
-      const state =
-        preloadedState ??
-        (reactPropsResult && "parsed" in reactPropsResult
-          ? reactPropsResult.parsed
-          : null);
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(
-              {
-                preloaded: state ?? null,
-                preloadedMarkerFound: idxPre !== -1,
-                reactPropsMarkerFound: idxReact !== -1,
-                snippetPreloaded: snippetPre,
-                snippetReactProps: snippetReact,
-                reactPropsParseError:
-                  reactPropsResult && "error" in reactPropsResult
-                    ? reactPropsResult.error
-                    : null,
-                reactPropsPayloadLength:
-                  reactPropsResult?.payload?.length ?? null,
-                headSnippet: html.slice(0, Math.min(html.length, 2000)),
-                rawLength: html.length,
-              },
-              null,
-              2
-            ),
-          },
-        ],
-      };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown error";
-      return {
-        isError: true,
-        content: [
-          { type: "text", text: `Failed to fetch record page: ${message}` },
-        ],
-      };
-    }
-  }
-);
+const requireRecordId = (recordId?: string): string => {
+  if (recordId && recordId.trim().length > 0) return recordId.trim();
+  if (DEFAULT_RECORD_ID) return DEFAULT_RECORD_ID;
+  throw new Error(
+    "recordId is required (provide input or set DEFAULT_RECORD_ID)"
+  );
+};
+
+const requireCubeIdForRecord = (cubeId?: string): string => {
+  if (cubeId && cubeId.trim().length > 0) return cubeId.trim();
+  if (DEFAULT_CUBE_ID) return DEFAULT_CUBE_ID;
+  throw new Error(
+    "cubeId is required for record lookups (records are fetched via the cube's export; provide cubeId or set DEFAULT_CUBE_ID)"
+  );
+};
 
 server.registerTool(
   "get_record_data",
   {
     description:
-      "Fetch record page and return a trimmed record/draft summary (needs cookie for private cubes)",
-    inputSchema: z.object({ recordId: z.string().optional() }),
+      "Fetch one cube record (players, match results, trophy) from the public records export. Needs cubeId (records are stored per cube); recordId may be omitted to fall back to DEFAULT_RECORD_ID.",
+    inputSchema: z.object({
+      cubeId: z.string().optional(),
+      recordId: z.string().optional(),
+    }),
   },
-  async ({ recordId }) => {
+  async ({ cubeId, recordId }) => {
     try {
-      const html = await fetchText(
-        `/cube/record/${encodeURIComponent(resolveRecordId(recordId))}`
-      );
-      const payload =
-        extractPreloadedState(html) ??
-        (extractReactProps(html) as any)?.parsed ??
-        null;
-
-      const data = payload ? buildRecordData(payload) : null;
-
+      const resolvedCubeId = requireCubeIdForRecord(cubeId);
+      const resolvedRecordId = requireRecordId(recordId);
+      const { records } = await fetchExportRecords(resolvedCubeId, resolvedRecordId);
+      const rec = records[0];
+      if (!rec) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: `Record ${resolvedRecordId} not found in export for cube ${resolvedCubeId}.`,
+            },
+          ],
+        };
+      }
       return {
         content: [
           {
             type: "text",
-            text: JSON.stringify(
-              {
-                data,
-                source: payload ? "parsed" : "missing",
-              },
-              null,
-              2
-            ),
+            text: JSON.stringify(recordDataEnvelope(rec), null, 2),
           },
         ],
       };
@@ -923,61 +646,34 @@ server.registerTool(
   "get_record_decks",
   {
     description:
-      "Fetch record page and return seats with card details and match info (needs cookie for private cubes)",
-    inputSchema: z.object({ recordId: z.string().optional() }),
+      "Fetch one cube record's per-player decks (mainboard/sideboard card names) plus match info from the public records export. Needs cubeId; recordId may be omitted to fall back to DEFAULT_RECORD_ID.",
+    inputSchema: z.object({
+      cubeId: z.string().optional(),
+      recordId: z.string().optional(),
+    }),
   },
-  async ({ recordId }) => {
+  async ({ cubeId, recordId }) => {
     try {
-      const html = await fetchText(
-        `/cube/record/${encodeURIComponent(resolveRecordId(recordId))}`
-      );
-      const payload =
-        extractPreloadedState(html) ??
-        (extractReactProps(html) as any)?.parsed ??
-        null;
-
-      if (!payload?.draft || !payload.record) {
+      const resolvedCubeId = requireCubeIdForRecord(cubeId);
+      const resolvedRecordId = requireRecordId(recordId);
+      const { records } = await fetchExportRecords(resolvedCubeId, resolvedRecordId);
+      const rec = records[0];
+      if (!rec) {
         return {
           isError: true,
-          content: [{ type: "text", text: "Record data not found." }],
+          content: [
+            {
+              type: "text",
+              text: `Record ${resolvedRecordId} not found in export for cube ${resolvedCubeId}.`,
+            },
+          ],
         };
       }
-
-      const draft = payload.draft;
-      const record = payload.record;
-      const cards = Array.isArray(draft.cards) ? draft.cards : [];
-      const seats = Array.isArray(draft.seats)
-        ? draft.seats.map((seat: any) => ({
-            name: seat?.title ?? seat?.name ?? null,
-            mainboard: flattenCardDetails(seat?.mainboard, cards),
-            sideboard: flattenCardDetails(seat?.sideboard, cards),
-          }))
-        : [];
-
       return {
         content: [
           {
             type: "text",
-            text: JSON.stringify(
-              {
-                record: {
-                  id: record.id,
-                  name: record.name,
-                  description: record.description,
-                  date: record.date,
-                  players: record.players,
-                  matches: record.matches,
-                  trophy: record.trophy,
-                },
-                draft: {
-                  id: draft.id,
-                  name: draft.name,
-                  seats,
-                },
-              },
-              null,
-              2
-            ),
+            text: JSON.stringify(recordDecksEnvelope(rec), null, 2),
           },
         ],
       };
@@ -1057,6 +753,389 @@ server.registerTool(
       return {
         isError: true,
         content: [{ type: "text", text: `Failed to search cubes: ${message}` }],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "draftbot_predict",
+  {
+    description:
+      "CubeCobra draftbot pick prediction for one pack (POST /api/draftbots/predict). Inputs are oracle IDs: callers resolve card names to oracle IDs themselves (e.g. via Scryfall).",
+    inputSchema: draftbotPredictSchema,
+  },
+  async ({ pack, picks }) => {
+    try {
+      const data = await fetchJson<unknown>("/api/draftbots/predict/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pack, picks }),
+      });
+      return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      return {
+        isError: true,
+        content: [{ type: "text", text: `Draftbot predict failed: ${message}` }],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "draftbot_batchpredict",
+  {
+    description:
+      "Batch draftbot pick predictions, at most 20 {pack, picks} inputs per call (POST /api/draftbots/batchpredict). Inputs are oracle IDs.",
+    inputSchema: draftbotBatchPredictSchema,
+  },
+  async ({ inputs }) => {
+    try {
+      const data = await fetchJson<unknown>("/api/draftbots/batchpredict/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ inputs }),
+      });
+      return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      return {
+        isError: true,
+        content: [
+          { type: "text", text: `Draftbot batchpredict failed: ${message}` },
+        ],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "cube_suggested_adds",
+  {
+    description:
+      "CubeCobra draftbot's suggested cards to ADD to a cube (POST /cube/api/adds). Returns card IDs plus hasMoreAdds.",
+    inputSchema: cubeSuggestedAddsSchema,
+  },
+  async ({ cubeId, filterText, printingPreference, skip, limit }) => {
+    try {
+      const resolvedCubeId = resolveCubeId(cubeId);
+      const data = await fetchJson<unknown>("/cube/api/adds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cubeID: resolvedCubeId,
+          filterText,
+          printingPreference,
+          skip,
+          limit,
+        }),
+      });
+      return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      return {
+        isError: true,
+        content: [
+          { type: "text", text: `Suggested adds failed: ${message}` },
+        ],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "cube_suggested_cuts",
+  {
+    description:
+      "CubeCobra draftbot's suggested cards to CUT from a cube (POST /cube/api/cuts).",
+    inputSchema: cubeSuggestedCutsSchema,
+  },
+  async ({ cubeId, filterText, printingPreference }) => {
+    try {
+      const resolvedCubeId = resolveCubeId(cubeId);
+      const data = await fetchJson<unknown>("/cube/api/cuts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cubeID: resolvedCubeId,
+          filterText,
+          printingPreference,
+        }),
+      });
+      return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      return {
+        isError: true,
+        content: [
+          { type: "text", text: `Suggested cuts failed: ${message}` },
+        ],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "deckbuild_pool",
+  {
+    description:
+      "CubeCobra draftbot deckbuild simulation from a card pool (POST /cube/api/deckbuild). Inputs are oracle IDs.",
+    inputSchema: deckbuildPoolSchema,
+  },
+  async ({ pool, basics, maxSpells, maxLands }) => {
+    try {
+      const data = await fetchJson<unknown>("/cube/api/deckbuild", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pool, basics, maxSpells, maxLands }),
+      });
+      return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      return {
+        isError: true,
+        content: [{ type: "text", text: `Deckbuild failed: ${message}` }],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "calculate_basics",
+  {
+    description:
+      "CubeCobra draftbot's optimal basic-land distribution for a mainboard (POST /cube/api/calculatebasics). Inputs are oracle IDs.",
+    inputSchema: calculateBasicsSchema,
+  },
+  async ({ mainboard, basics }) => {
+    try {
+      const data = await fetchJson<unknown>("/cube/api/calculatebasics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mainboard, basics }),
+      });
+      return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      return {
+        isError: true,
+        content: [
+          { type: "text", text: `Calculate basics failed: ${message}` },
+        ],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "get_combos",
+  {
+    description:
+      "CubeCobra combo lookup for a list of oracle IDs (POST /cube/api/getcombos/).",
+    inputSchema: getCombosSchema,
+  },
+  async ({ oracles }) => {
+    try {
+      const data = await fetchJson<unknown>("/cube/api/getcombos/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ oracles }),
+      });
+      return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      return {
+        isError: true,
+        content: [{ type: "text", text: `Combo lookup failed: ${message}` }],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "get_cube_history",
+  {
+    description:
+      "Cube design history as changelog entries (GET /cube/api/history/:id). limit 1-100 (default 50); cursor paginates via nextCursor; includeChanges fetches full add/remove/swap bodies (one extra read per entry server-side).",
+    inputSchema: getCubeHistorySchema,
+  },
+  async ({ cubeId, limit, cursor, includeChanges }) => {
+    try {
+      const resolvedCubeId = resolveCubeId(cubeId);
+      const params = new URLSearchParams();
+      if (limit !== undefined) params.set("limit", String(limit));
+      if (cursor !== undefined) params.set("cursor", cursor);
+      if (includeChanges === true) params.set("includeChanges", "1");
+      const data = await fetchJson<unknown>(
+        `/cube/api/history/${encodeURIComponent(resolvedCubeId)}${
+          params.size > 0 ? `?${params.toString()}` : ""
+        }`
+      );
+      return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      return {
+        isError: true,
+        content: [
+          { type: "text", text: `Failed to fetch cube history: ${message}` },
+        ],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "get_changelog_entry",
+  {
+    description:
+      "One changelog entry with adds/removes/swaps/edits (GET /cube/api/changelog/:id/:changelogId).",
+    inputSchema: getChangelogEntrySchema,
+  },
+  async ({ cubeId, changelogId }) => {
+    try {
+      const resolvedCubeId = resolveCubeId(cubeId);
+      const data = await fetchJson<unknown>(
+        `/cube/api/changelog/${encodeURIComponent(resolvedCubeId)}/${encodeURIComponent(changelogId)}`
+      );
+      return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      return {
+        isError: true,
+        content: [
+          { type: "text", text: `Failed to fetch changelog entry: ${message}` },
+        ],
+      };
+    }
+  }
+);
+
+const DECK_FORMATS = [
+  "txt",
+  "arena",
+  "mtgo",
+  "xmage",
+  "forge",
+  "cockatrice",
+  "topdecked",
+] as const;
+type DeckFormat = (typeof DECK_FORMATS)[number];
+
+server.registerTool(
+  "get_deck_list",
+  {
+    description:
+      "Download one deck seat in a chosen format (GET /cube/deck/download/:format/:deckId/:seat). seat is 0-based (default 0). Formats: txt, arena, mtgo, xmage, forge, cockatrice, topdecked. Returns the raw file text. Deck IDs come from playtest drafts or records.",
+    inputSchema: getDeckListSchema,
+  },
+  async ({ deckId, seat, format }) => {
+    try {
+      const resolvedFormat: DeckFormat = format ?? "txt";
+      const resolvedSeat = seat ?? 0;
+      const text = await fetchText(
+        `/cube/deck/download/${resolvedFormat}/${encodeURIComponent(deckId)}/${resolvedSeat}`
+      );
+      return { content: [{ type: "text", text }] };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      return {
+        isError: true,
+        content: [
+          { type: "text", text: `Failed to download deck list: ${message}` },
+        ],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "get_cube_rss",
+  {
+    description:
+      "Cube blog/changelog RSS feed (GET /cube/rss/:id). Returns raw XML.",
+    inputSchema: z.object({ shortId: z.string().optional() }),
+  },
+  async ({ shortId }) => {
+    try {
+      const resolvedShortId = resolveShortId(shortId);
+      const text = await fetchText(
+        `/cube/rss/${encodeURIComponent(resolvedShortId)}`
+      );
+      return { content: [{ type: "text", text }] };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      return {
+        isError: true,
+        content: [
+          { type: "text", text: `Failed to fetch cube RSS: ${message}` },
+        ],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "get_cube_playtest_drafts",
+  {
+    description:
+      "Human drafts of a public cube, pick-by-pick (POST /cube/analysis/playtestdata/:id). For each draft: the human seat's picks (cards seen in pack, choice, pack/pick number) plus mainboard/sideboard as oracle IDs; one human deck per draft. Paginated: pass the returned lastKey for the next page; one human deck per draft means multi-seat pulls use get_deck_list with the draft's id (verified to work as the deck-download deckId). Reads public playtest data via an undocumented JSON endpoint that CubeCobra's CSRF design permits for unauthenticated non-browser clients.",
+    inputSchema: z.object({
+      cubeId: z.string().optional(),
+      lastKey: z.string().optional(),
+    }),
+  },
+  async ({ cubeId, lastKey }) => {
+    try {
+      const resolvedCubeId = resolveCubeId(cubeId);
+      const data = await fetchJson<unknown>(
+        `/cube/analysis/playtestdata/${encodeURIComponent(resolvedCubeId)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(playtestRequestBody(lastKey ?? null)),
+        }
+      );
+      return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      return {
+        isError: true,
+        content: [
+          { type: "text", text: `Failed to fetch playtest drafts: ${message}` },
+        ],
+      };
+    }
+  }
+);
+
+server.registerTool(
+  "get_p1p1_pack",
+  {
+    description:
+      "Fetch a shared P1P1 pack by id (GET /cube/p1p1/:packId). Pack pages are browser-rendered; if the site returns HTML instead of JSON this tool errors with the shareable page URL rather than scraping it.",
+    inputSchema: z.object({ packId: z.string() }),
+  },
+  async ({ packId }) => {
+    try {
+      const text = await fetchText(`/cube/p1p1/${encodeURIComponent(packId)}`);
+      if (looksLikeHtml(text)) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: `P1P1 pack ${packId} is browser-rendered; open ${CUBECOBRA_BASE_URL}/cube/p1p1/${encodeURIComponent(packId)} in a browser instead.`,
+            },
+          ],
+        };
+      }
+      return { content: [{ type: "text", text }] };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      return {
+        isError: true,
+        content: [{ type: "text", text: `Failed to fetch P1P1 pack: ${message}` }],
       };
     }
   }
