@@ -30,27 +30,36 @@ archivist scouting cube candidates, and ad-hoc idea queries.
 
 ## Always-on exclusion filters
 
-Append this fixed preamble to EVERY `search_cards` query. It is a constant
-suffix, never merged into the intent terms:
+**Server-side enforcement (added 2026-12):** the vendored Scryfall MCP now
+appends the exclusion suffix itself in `ScryfallClient.searchCards` and
+`getRandomCard` (`ENFORCED_QUERY_SUFFIX` in
+`.opencode/mcp/scryfall-mcp/src/services/scryfall-client.ts`). Every
+`search_cards`, `search_alternatives`, `find_synergistic_cards`,
+`search_format_staples`, `get_card_prices`, and `random_card` result is
+already filtered. Do NOT append the suffix yourself; duplicate filters are
+harmless but noise. The enforced suffix is:
 
 ```
-game:paper -is:digital lang:en -st:funny -is:universesbeyond -s:por -s:p02 -s:ptk -s:mat -s:arn -s:afr -s:clb -s:hoc -s:plst -is:promo
+game:paper -is:digital lang:en -st:funny -is:universesbeyond -s:por -s:p02 -s:ptk -s:mat -s:arn -s:afr -s:afc -s:clb -s:hoc -s:plst -is:promo
 ```
 
 - No online/digital cards, English only, no "un" sets, no Universes Beyond
-  or adjacent sets (POR, P02, PTK, MAT, ARN, AFR, CLB, HOC), nothing from
-  The List (`plst` would circumvent the other filters), no weird promos.
-- Never drop or narrow this preamble to get more results. If a query comes
-  back empty, the intent terms are the problem, not the filters.
-- Operator validity matters most here: an invalid sub-expression is silently
-  dropped, which would un-apply an exclusion and surface a never-want card.
-  If warnings appear, check whether an exclusion was dropped.
-- Helper tools (`search_alternatives`, `find_synergistic_cards`,
-  `search_format_staples`) take no raw query — their results are unfiltered;
-  drop excluded cards from what you report.
-- Explicit user intent overrides: if the user names an excluded card or asks
-  for an excluded scope, honor it and say so. Silent relaxation is forbidden.
-- Examples elsewhere in this skill show intent terms only — this preamble is appended at call time.
+  or adjacent sets (POR, P02, PTK, MAT, ARN, AFR, AFC, CLB, HOC), nothing
+  from The List (`plst` would circumvent the other filters), no weird
+  promos.
+- The suffix sits after price-range constraints by design so equivalent
+  queries share one cache entry.
+- Never narrow this filter to get more results. If a query comes back
+  empty, the intent terms are the problem, not the filters.
+- If the vendored server is ever re-synced from upstream, re-apply this
+  patch and its two tests in `tests/scryfall-client-json.test.ts`.
+- Single-card lookups (`get_card`, `/cards/named`) are NOT filtered: by
+  name lookup is identity resolution, not discovery. That is intended.
+- Explicit user intent overrides: if the user names an excluded card or
+  asks for an excluded scope, honor it and say so. Silent relaxation is
+  forbidden, and with server enforcement it requires either reading raw
+  Scryfall API directly or hand-filtering tool results.
+- Examples elsewhere in this skill show intent terms only.
 
 ## Query philosophy: match intent, not the card
 

@@ -125,6 +125,54 @@ describe('MCP Tools', () => {
 
       const result = await tool.execute({ query: 'nonexistent card' });
       expect(result.content[0].text).toContain('No cards found');
+      expect(result.content[0].text).toContain('retry');
+    });
+
+    it('marks a zero-result search as a possible transient Scryfall miss', async () => {
+      const mockResponse = {
+        total_cards: 0,
+        has_more: false,
+        data: []
+      };
+
+      mockScryfallClient.searchCards.mockResolvedValue(mockResponse);
+
+      const result = await tool.execute({ query: 'o:"return it to the battlefield"' });
+      expect(result.content[0].text).toContain('transient');
+      expect(result.content[0].text).toContain('o:"return it to the battlefield"');
+    });
+
+    it('suggests a retry on 404 search errors', async () => {
+      mockScryfallClient.searchCards.mockRejectedValue(
+        new ScryfallAPIError('Not found', 404, 'not_found')
+      );
+
+      const result = await tool.execute({ query: 'o:flicker' });
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toContain('No cards found');
+      expect(result.content[0].text).toContain('retry');
+    });
+
+    it('reports 5xx search errors as transient', async () => {
+      mockScryfallClient.searchCards.mockRejectedValue(
+        new ScryfallAPIError('Internal server error', 500, 'internal')
+      );
+
+      const result = await tool.execute({ query: 'c:w t:creature o:flash' });
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toContain('transient');
+      expect(result.content[0].text).toContain('retry');
+    });
+
+    it('reports network errors as transient', async () => {
+      mockScryfallClient.searchCards.mockRejectedValue(
+        new Error('Network error: fetch failed')
+      );
+
+      const result = await tool.execute({ query: 'c:w t:creature o:flash' });
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toContain('transient');
+      expect(result.content[0].text).toContain('retry');
     });
 
     it('should handle enhanced search parameters', async () => {

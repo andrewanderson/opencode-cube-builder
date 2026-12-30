@@ -6,9 +6,10 @@ import { ValidationError } from '../types/mcp-types.js';
 const MAX_QUERY_LENGTH = 2000;
 
 /**
- * Allowed characters in search queries (basic ASCII + common symbols used in Scryfall)
+ * Allowed characters in search queries (basic ASCII + common symbols used in Scryfall,
+ * including regex sub-expression and name-wildcard characters: / \ ? ^ $ %)
  */
-const ALLOWED_QUERY_CHARS = /^[\w\s\-:;,.()[\]"'>=<!+*&|]+$/;
+const ALLOWED_QUERY_CHARS = /^[\w\s\-:;,.()?[\]"'>=<!+*&|/\\%^$]+$/;
 
 /**
  * Control characters that should be removed from queries

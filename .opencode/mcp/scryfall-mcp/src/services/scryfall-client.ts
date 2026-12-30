@@ -17,6 +17,16 @@ import { filterSets } from "../utils/set-filters.js";
 import { iterateArrayStream } from "./bulk-json-stream.js";
 import { createSearchWindowCollector } from "./search-window.js";
 
+// Local project patch (not upstream): every card-returning search is forced
+// through the cube-exclusion filter so Universes Beyond, adjacent sets
+// (Portal, MAT, AFR, AFR Commander, CLB, HOC, ARN), digital-only, "un"-funny,
+// The List (`plst`), and promo printings never reach tool output. Appended as
+// a constant suffix; duplicate filters are idempotent in Scryfall syntax.
+export const ENFORCED_QUERY_SUFFIX =
+  "game:paper -is:digital lang:en -st:funny -is:universesbeyond " +
+  "-s:por -s:p02 -s:ptk -s:mat -s:arn -s:afr -s:afc -s:clb -s:hoc " +
+  "-s:plst -is:promo";
+
 export interface CardLookupParams {
   identifier: string;
   set?: string;
@@ -438,6 +448,10 @@ export class ScryfallClient {
         queryParts.push(`${currency}<=${params.price_range.max}`);
       }
     }
+    // The enforced exclusion suffix is always last so that a caller passing
+    // the same constraint inline (e.g. "usd<=5") normalizes to the identical
+    // query string and shares the cache entry.
+    queryParts.push(ENFORCED_QUERY_SUFFIX);
 
     return {
       query: queryParts.join(" "),
@@ -570,9 +584,8 @@ export class ScryfallClient {
    */
   async getRandomCard(query?: string): Promise<ScryfallCard> {
     const url = new URL(`${this.baseUrl}/cards/random`);
-    if (query) {
-      url.searchParams.set("q", query);
-    }
+    const q = query ? `${query} ${ENFORCED_QUERY_SUFFIX}` : ENFORCED_QUERY_SUFFIX;
+    url.searchParams.set("q", q);
 
     // Don't cache random cards as they should be different each time
     return this.makeRequest<ScryfallCard>(url.toString());

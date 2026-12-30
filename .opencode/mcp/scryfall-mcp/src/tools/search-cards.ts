@@ -179,13 +179,15 @@ export class SearchCardsTool {
         price_range: params.price_range,
       });
 
-      // Handle no results
+      // Handle no results. Scryfall's search cluster occasionally misses
+      // transiently, so always advise one identical retry before treating
+      // the result as a genuine empty set.
       if (results.total_cards === 0 || results.data.length === 0) {
         return {
           content: [
             {
               type: "text",
-              text: `No cards found matching "${params.query}". Try adjusting your search terms or check the Scryfall syntax.`,
+              text: `No cards found matching "${params.query}". This can be a genuine miss or a transient Scryfall failure: retry the identical query once before adjusting your search terms or checking the Scryfall syntax.`,
             },
           ],
         };
@@ -238,11 +240,13 @@ export class SearchCardsTool {
         if (error.status === 404) {
           errorMessage = `No cards found matching "${
             (args as SearchCardsParams)?.query || "your query"
-          }". The search query may be invalid or too specific.`;
+          }". This can be a genuine miss or a transient Scryfall failure: retry the identical query once before concluding the query is invalid or too specific.`;
         } else if (error.status === 422) {
           errorMessage = `Invalid search query syntax. Please check your Scryfall search syntax and try again.`;
         } else if (error.status === 429) {
           errorMessage = "Rate limit exceeded. Please wait a moment and try again.";
+        } else if (error.status >= 500) {
+          errorMessage = `Scryfall is temporarily unavailable (HTTP ${error.status}). This is usually transient: wait a moment and retry the identical query.`;
         }
 
         return {
@@ -337,6 +341,10 @@ export class SearchCardsTool {
     } else {
       message += `**Error:** ${String(error)}\n`;
     }
+
+    // Transient-failure hint: Scryfall hiccups surface here as unexpected
+    // errors, and the most useful first step is one identical retry.
+    message += `\n**This is often transient:** wait briefly, then retry the identical query before changing it.\n`;
     
     // Request context
     if (params) {

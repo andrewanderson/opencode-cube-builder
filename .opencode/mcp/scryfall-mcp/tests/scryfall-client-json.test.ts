@@ -196,6 +196,68 @@ describe("ScryfallClient JSON parsing", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("appends the enforced cube-filter suffix to card search queries", async () => {
+    const payload: ScryfallSearchResponse = {
+      object: "list",
+      total_cards: 1,
+      has_more: false,
+      data: [createCard()],
+    };
+    fetchMock.mockResolvedValue({
+      status: 200,
+      ok: true,
+      headers: new Headers(),
+      json: vi.fn().mockResolvedValue(payload),
+    });
+
+    const client = createClient();
+    await client.searchCards({ query: "type:creature", limit: 1 });
+
+    const url = new URL(fetchMock.mock.calls[0][0].toString());
+    const q = url.searchParams.get("q") ?? "";
+    expect(q).toContain("type:creature");
+    for (const fragment of [
+      "game:paper",
+      "-is:digital",
+      "lang:en",
+      "-st:funny",
+      "-is:universesbeyond",
+      "-is:promo",
+      "-s:plst",
+      "-s:por",
+      "-s:p02",
+      "-s:ptk",
+      "-s:mat",
+      "-s:arn",
+      "-s:afr",
+      "-s:clb",
+      "-s:hoc",
+      "-s:afc",
+    ]) {
+      expect(q).toContain(fragment);
+    }
+  });
+
+  it("appends the enforced cube-filter suffix to random card queries", async () => {
+    fetchMock.mockResolvedValue({
+      status: 200,
+      ok: true,
+      headers: new Headers(),
+      json: vi.fn().mockResolvedValue(createCard()),
+    });
+
+    const client = createClient();
+    await client.getRandomCard("c:red");
+
+    const url = new URL(fetchMock.mock.calls[0][0].toString());
+    expect(url.pathname).toBe("/cards/random");
+    const q = url.searchParams.get("q") ?? "";
+    expect(q).toContain("c:red");
+    expect(q).toContain("-is:universesbeyond");
+    expect(q).toContain("-s:plst");
+    expect(q).toContain("-is:promo");
+  });
+
   it("uses fuzzy card lookup by default", async () => {
     fetchMock.mockResolvedValue({
       status: 200,
